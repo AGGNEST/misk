@@ -148,6 +148,10 @@ const speechInput = createSpeechInput({
 });
 const expandedFolder = new URL("vendor/expanded-lite/", document.baseURI);
 const expandedCacheName = "misk-expanded-model-v5";
+// MobileCLIP-S0 after fine-tuning on 200 words: only the image model differs,
+// the word index, runtime and labels are shared with expanded-lite.
+const expandedFtFolder = new URL("vendor/mobileclip-ft/", document.baseURI);
+let expandedVariant = "base";
 const clipFolder = new URL("vendor/clip-vit-base-patch32/",document.baseURI);
 const clipIndexFolder = new URL("index/", clipFolder);
 const clipCacheName = "misk-clip-vit-base-patch32-v1";
@@ -266,6 +270,7 @@ function renderHistory() {
 
     const modelNames = {
       mobileclip: "MobileCLIP-S0",
+      "mobileclip-ft": "MobileCLIP-S0 (بعد التدريب)",
       clip: "CLIP ViT-B/32",
       siglip: "SigLIP Base"
     };
@@ -341,7 +346,7 @@ function downloadExpandedPart(url, signal, onProgress) {
   });
 }
 
-async function downloadExpanded(session) {
+async function downloadExpanded(session, variant = "base") {
   const controller = new AbortController();
   const { signal } = controller;
   cancelExpanded = () => controller.abort();
@@ -368,8 +373,8 @@ async function downloadExpanded(session) {
       status.textContent = message;
     }
   }
-  async function part(name, expectedBytes) {
-    const url = new URL(name, expandedFolder).href;
+  async function part(name, expectedBytes, folder = expandedFolder) {
+    const url = new URL(name, folder).href;
     const cached = await cache?.match(url).catch(() => null);
     let data = await cached?.arrayBuffer().catch(() => null);
     if (!data || (expectedBytes && data.byteLength !== expectedBytes)) {
@@ -418,11 +423,11 @@ async function downloadExpanded(session) {
     }
     return new Uint8Array(data);
   }
-  async function assemble(entry) {
+  async function assemble(entry, folder = expandedFolder) {
     const buffer = new Uint8Array(entry.bytes);
     let offset = 0;
     for (const { name, bytes } of entry.parts) {
-      const piece = await part(name, bytes);
+      const piece = await part(name, bytes, folder);
       buffer.set(piece, offset);
       offset += piece.length;
     }
@@ -434,10 +439,16 @@ async function downloadExpanded(session) {
     report();
     const manifest = await part("assets.json");
     const assets = JSON.parse(new TextDecoder().decode(manifest));
+    let visionFolder = expandedFolder;
+    if (variant === "ft") {
+      const ftManifest = await part(`assets.json?v=${Date.now()}`, 0, expandedFtFolder);
+      assets.vision = JSON.parse(new TextDecoder().decode(ftManifest)).vision;
+      visionFolder = expandedFtFolder;
+    }
     total = Object.values(assets).reduce((bytes, asset) => bytes + asset.bytes, 0);
     // Keep the number of competing requests small on the private tunnel.
     const [[model, index], [wasm, vocabulary, runtimeScript, runtimeModule]] = await Promise.all([
-      (async () => [await assemble(assets.vision), await assemble(assets.index)])(),
+      (async () => [await assemble(assets.vision, visionFolder), await assemble(assets.index)])(),
       (async () => [
         await assemble(assets.runtime), await assemble(assets.labels),
         await assemble(assets.script), await assemble(assets.module),
@@ -1376,10 +1387,15 @@ window.testClipModel = async function () {
 };
 
 
-async function recognizeExpanded(session) {
+async function recognizeExpanded(session, variant = "base") {
   const pixels = context.getImageData(0, 0, 256, 256).data;
+  if (expandedWorker && expandedVariant !== variant) {
+    expandedWorker.terminate();
+    expandedWorker = undefined;
+  }
   if (!expandedWorker) {
-    const assets = await downloadExpanded(session);
+    const assets = await downloadExpanded(session, variant);
+    expandedVariant = variant;
     if (session !== cameraSession) return "";
     status.textContent = "اكتمل التحميل. جاري تجهيز التعرّف…";
     await requestExpanded({ type: "prepare", ...assets }, session);
@@ -1677,7 +1693,7 @@ async function recognize(trigger = "button") {
     } else if (selectedModel === "siglip") {
       recognitionResult = await recognizeSiglip(session);
     } else {
-      recognitionResult = await recognizeExpanded(session);
+      recognitionResult = await recognizeExpanded(session, selectedModel === "mobileclip-ft" ? "ft" : "base");
     }
 
 
