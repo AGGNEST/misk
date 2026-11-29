@@ -209,11 +209,12 @@ async function prepareDetector(data) {
 }
 
 
-async function recognizeClip(pixels, width = 256, height = 256, maxLevel = 3) {
+async function recognizeClip(pixels, width = 256, height = 256) {
   if (!detector) {
     throw new Error("CLIP model is not initialized");
   }
 
+  const minScore = 0.18;
   const {
     session,
     labels,
@@ -401,82 +402,33 @@ async function recognizeClip(pixels, width = 256, height = 256, maxLevel = 3) {
       }))
       .sort((a, b) => a.level - b.level);
 
-    const allowed = [...levelBest.entries()]
-      .filter(([level]) => level <= maxLevel)
-      .map(([level, candidate]) => ({
-        index: candidate.index,
-        level,
-        score: candidate.score
-      }));
+  // Select the best matching word across all levels.
+const bestCandidate = [...levelBest.entries()].reduce(
+  (best, [level, candidate]) =>
+    !best || candidate.score > best.score
+      ? { ...candidate, level }
+      : best,
+  null
+);
 
-    const higher = [...levelBest.entries()]
-      .filter(([level]) => level > maxLevel)
-      .map(([level, candidate]) => ({
-        index: candidate.index,
-        level,
-        score: candidate.score
-      }));
+// No sufficiently reliable candidate.
+if (!bestCandidate || bestCandidate.score < minScore) {
+  return {
+    label: "",
+    status: "unknown",
+    top: candidates,
+    levelCandidates
+  };
+}
 
-    const bestAllowed = allowed.reduce(
-      (best, item) =>
-        !best || item.score > best.score ? item : best,
-      null
-    );
-
-    const bestHigher = higher.reduce(
-      (best, item) =>
-        !best || item.score > best.score ? item : best,
-      null
-    );
-
-    // Temporary threshold. We will calibrate it using real images.
-    const minScore = 0.18;
-    const levelMargin = 0.02;
-
-    if (
-      (!bestAllowed || bestAllowed.score < minScore) &&
-      (!bestHigher || bestHigher.score < minScore)
-    ) {
-      return {
-        label: "",
-        status: "unknown",
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    if (
-      bestHigher &&
-      bestHigher.score >= minScore &&
-      (!bestAllowed ||
-        bestHigher.score > bestAllowed.score + levelMargin)
-    ) {
-      return {
-        label: "",
-        status: "higher_level",
-        detectedLevel: bestHigher.level,
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    if (bestAllowed && bestAllowed.score >= minScore) {
-      return {
-        label: labels[bestAllowed.index],
-        status: "recognized",
-        detectedLevel: bestAllowed.level,
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    return {
-      label: "",
-      status: "unknown",
-      top: candidates,
-      levelCandidates
-    };
-
+// Recognize the best word, regardless of its educational level.
+return {
+  label: labels[bestCandidate.index],
+  status: "recognized",
+  detectedLevel: bestCandidate.level,
+  top: candidates,
+  levelCandidates
+};
   } finally {
     input.dispose();
     output?.dispose();
@@ -517,7 +469,6 @@ self.onmessage = async ({ data }) => {
         data.pixels,
         data.width ?? 256,
         data.height ?? 256,
-        data.maxLevel ?? 3
       );
 
       self.postMessage(result);

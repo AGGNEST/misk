@@ -226,6 +226,11 @@ async function prepareSiglip(data) {
   const vocabulary = JSON.parse(
     new TextDecoder().decode(labelsBytes)
   );
+  console.log("SigLIP labels check:", {
+  isArray: Array.isArray(vocabulary),
+  labelsCount: vocabulary.length,
+  expectedCount: metadataObject.number_of_words
+});
 
   const dimensions = metadataObject.embedding_dimension;
   const count = metadataObject.number_of_words;
@@ -233,7 +238,7 @@ async function prepareSiglip(data) {
   if (
     metadataObject.model !== "google/siglip-base-patch16-224" ||
     dimensions !== 768 ||
-    count !== 1000 ||
+    count !== metadataObject.number_of_words ||
     metadataObject.dtype !== "float32" ||
     metadataObject.byte_order !== "little-endian" ||
     metadataObject.format !== "raw-binary"

@@ -46,8 +46,7 @@ const minScore = 0.21;
 // e.g. "cup" rather than a near tie with "thermos".
 const levelMargin = 0.02;
 
-async function recognize(pixels, maxLevel = 3) {
-  console.log("Maximum allowed level:", maxLevel);
+async function recognize(pixels) {
   const { session, labels, dimensions, inverseNorms, levels, vectors } = detector;
   const size = 256 * 256;
   const rgb = new Float32Array(size * 3);
@@ -99,84 +98,38 @@ const levelCandidates = [...levelBest.entries()]
 
 
     // Cosine similarity is a heuristic, not a probability or a safety rating.
-    // Cosine similarity is a heuristic, not a probability or a safety rating.
-const allowedCandidates = [...levelBest.entries()]
-      .filter(([level]) => level <= maxLevel)
-      .map(([level, candidate]) => ({
-        index: candidate.index,
-        level,
-        score: candidate.score
-      }));
+const bestCandidate = [...levelBest.entries()].reduce(
+  (best, [level, candidate]) =>
+    !best || candidate.score > best.score
+      ? { ...candidate, level }
+      : best,
+  null
+);
 
-    const higherCandidates = [...levelBest.entries()]
-      .filter(([level]) => level > maxLevel)
-      .map(([level, candidate]) => ({
-        index: candidate.index,
-        level,
-        score: candidate.score
-      }));
+// No sufficiently reliable candidate.
+if (!bestCandidate || bestCandidate.score < minScore) {
+  return {
+    label: "",
+    status: "unknown",
+    top: candidates,
+    levelCandidates
+  };
+}
 
-    const bestAllowed = allowedCandidates.reduce(
-      (best, candidate) =>
-        !best || candidate.score > best.score ? candidate : best,
-      null
-    );
+// Recognize the best word, regardless of its educational level.
+return {
+  label: labels[bestCandidate.index],
+  status: "recognized",
+  detectedLevel: bestCandidate.level,
+  top: candidates,
+  levelCandidates
+};
 
-    const bestHigher = higherCandidates.reduce(
-      (best, candidate) =>
-        !best || candidate.score > best.score ? candidate : best,
-      null
-    );
+} finally {
+  input.dispose();
+  output.dispose();
+}
 
-    // No sufficiently reliable candidate.
-    if (
-      (!bestAllowed || bestAllowed.score < minScore) &&
-      (!bestHigher || bestHigher.score < minScore)
-    ) {
-      return {
-        label: "",
-        status: "unknown",
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    // A higher-level object is clearly more likely.
-    if (
-      bestHigher &&
-      bestHigher.score >= minScore &&
-      (!bestAllowed || bestHigher.score > bestAllowed.score + levelMargin)
-    ) {
-      return {
-        label: "",
-        status: "higher_level",
-        detectedLevel: bestHigher.level,
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    // Show the best allowed-level word.
-    if (bestAllowed && bestAllowed.score >= minScore) {
-      return {
-        label: labels[bestAllowed.index],
-        status: "recognized",
-        detectedLevel: bestAllowed.level,
-        top: candidates,
-        levelCandidates
-      };
-    }
-
-    return {
-      label: "",
-      status: "unknown",
-      top: candidates,
-      levelCandidates
-    };
-  } finally {
-    input.dispose();
-    output.dispose();
-  }
 }
 
 self.onmessage = async ({ data }) => {
@@ -185,7 +138,7 @@ self.onmessage = async ({ data }) => {
       detector = await prepareDetector(data);
       self.postMessage({ ready: true, count: detector.labels.length });
     } else {
-      self.postMessage(await recognize(data.pixels, data.maxLevel ?? 3));
+      self.postMessage(await recognize(data.pixels));
     }
   } catch (error) {
     self.postMessage({ error: error?.message || String(error) });
