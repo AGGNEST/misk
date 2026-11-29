@@ -27,23 +27,6 @@ const micMode = document.getElementById("mic-mode");
 const micPanel = document.getElementById("mic-panel");
 const modelPanel = document.getElementById("model-panel");
 const modelSelect = document.getElementById("model-select");
-const exampleButton = document.getElementById("example-button");
-const exampleText = document.getElementById("example-text");
-const exampleTranslation = document.getElementById("example-translation");
-
-let currentExample = "";
-let currentExampleTranslation = "";
-let translationVisible = false;
-
-exampleButton.addEventListener("click", () => {
-  exampleText.textContent = currentExample;
-  exampleTranslation.textContent = currentExampleTranslation;
-
-  exampleText.hidden = false;
-
-  translationVisible = !translationVisible
-  exampleTranslation.hidden = !translationVisible;
-});
 
 let selectedModel = "mobileclip";
 
@@ -102,6 +85,49 @@ let micEnabled = false;
 let spokenUtterance;
 let speechTimer;
 
+// Child age group
+const ageScreen = document.getElementById("age-screen");
+const ageSelect = document.getElementById("age-select");
+const ageStart = document.getElementById("age-start");
+const ageError = document.getElementById("age-error");
+
+const ageStorageKey = "misk-child-age-group";
+const validAgeGroups = ["4-6", "7-9", "10-11"];
+
+// Show age selection only when no valid age is saved
+let savedAgeGroup = "";
+
+try {
+  savedAgeGroup = localStorage.getItem(ageStorageKey) || "";
+} catch (error) {
+  console.warn("Could not read saved age group", error);
+}
+
+ageScreen.hidden = validAgeGroups.includes(savedAgeGroup);
+
+ageStart.addEventListener("click", () => {
+  const selectedAge = ageSelect.value;
+
+  if (!validAgeGroups.includes(selectedAge)) {
+    ageError.hidden = false;
+    return;
+  }
+
+  try {
+    localStorage.setItem(ageStorageKey, selectedAge);
+    savedAgeGroup = selectedAge;
+    ageError.hidden = true;
+    ageScreen.hidden = true;
+  } catch (error) {
+    console.warn("Could not save age group", error);
+    ageError.textContent = "تعذّر حفظ العمر. حاول مرة أخرى.";
+    ageError.hidden = false;
+  }
+});
+
+ageSelect.addEventListener("change", () => {
+  ageError.hidden = true;
+});
 
 const speechInput = createSpeechInput({
   canListen: () =>
@@ -124,7 +150,7 @@ const expandedFolder = new URL("vendor/expanded-lite/", document.baseURI);
 const expandedCacheName = "misk-expanded-model-v5";
 // MobileCLIP-S0 after fine-tuning on 200 words: only the image model differs,
 // the word index, runtime and labels are shared with expanded-lite.
-const expandedFtFolder = new URL("vendor/mobileclip-ft/", document.baseURI);
+const expandedFtFolder = new URL("vendor/mobileclip-wise/", document.baseURI);
 let expandedVariant = "base";
 const clipFolder = new URL("vendor/clip-vit-base-patch32/",document.baseURI);
 const clipIndexFolder = new URL("index/", clipFolder);
@@ -867,7 +893,7 @@ async function downloadSiglip(session) {
 
     total =
       1604365 +
-      2890752 +
+      3072000 +
       14139 +
       192 +
       0 +
@@ -886,19 +912,14 @@ async function downloadSiglip(session) {
       runtimeModule
     ] = await Promise.all([
       part(modelUrl, 1604365),
-      part(embeddingsUrl, 2890752),
-      part(labelsUrl, 0, false),
-      part(metadataUrl, 184),
+      part(embeddingsUrl, 3072000),
+      part(labelsUrl, 14139),
+      part(metadataUrl, 185),
       part(manifestUrl, 0, false),
       assemble(runtimeAssets.runtime, runtimeFolder),
       part(runtimeScriptUrl, runtimeScriptBytes, false),
       part(runtimeModuleUrl, runtimeModuleBytes, false)
     ]);
-        console.log("SigLIP labels download:", {
-      url: labelsUrl,
-      bytes: labels.byteLength,
-      content: new TextDecoder().decode(labels).slice(0, 100)
-    });
 
     // The six runtime parts form one gzip stream.
     const wasm = await new Response(
@@ -1194,6 +1215,14 @@ async function recognizeClip(session) {
 
   status.textContent = "جاري التعرّف باستخدام CLIP…";
 
+  const ageLevels = {
+    "4-6": 1,
+    "7-9": 2,
+    "10-11": 3
+  };
+
+  const maxLevel = ageLevels[savedAgeGroup] ?? 3;
+
   const {
     label,
     status: recognitionStatus = "recognized",
@@ -1206,6 +1235,7 @@ async function recognizeClip(session) {
       pixels,
       width: 256,
       height: 256,
+      maxLevel
     },
     session
   );
@@ -1372,13 +1402,21 @@ async function recognizeExpanded(session, variant = "base") {
   }
   if (session !== cameraSession) return { label: "" };
   status.textContent = "جاري التعرّف…";
+  const ageLevels = {
+  "4-6": 1,
+  "7-9": 2,
+  "10-11": 3
+};
+
+const maxLevel = ageLevels[savedAgeGroup] ?? 3;
+
 const {
   label,
   status: recognitionStatus = "recognized",
   detectedLevel,
   top = [],
   levelCandidates = []
-} = await requestExpanded({ type: "recognize", pixels}, session);
+} = await requestExpanded({ type: "recognize", pixels, maxLevel }, session);
 
 return {
   label,
@@ -1610,9 +1648,23 @@ function educationalSentence(label) {
     .trim()
     .toLowerCase();
 
-  const wordData = loadedVocabulary[normalizedLabel];
+  const ageLevels = {
+    "4-6": "1",
+    "7-9": "2",
+    "10-11": "3"
+  };
 
-  return wordData?.sentence || englishSentence(label);
+  const selectedLevel = ageLevels[savedAgeGroup] || "3";
+
+  const wordData = loadedVocabulary[normalizedLabel];
+  const sentences = wordData?.levels?.[selectedLevel];
+
+  if (Array.isArray(sentences) && sentences.length > 0) {
+    const randomIndex = Math.floor(Math.random() * sentences.length);
+    return sentences[randomIndex];
+  }
+
+  return englishSentence(label);
 }
 
 async function recognize(trigger = "button") {
@@ -1679,6 +1731,11 @@ logAttempt({
 });
 
 console.table([attemptResult]);
+    if (recognitionStatus === "higher_level") {
+  status.textContent =
+    `هذا الغرض في مستوى تعليمي اعلى, واصل التعلم الى ان تصل اليه`;
+  return;
+}
 
 if (recognitionStatus === "unknown" || !label) {
   status.textContent =
@@ -1686,43 +1743,15 @@ if (recognitionStatus === "unknown" || !label) {
   return;
 }
     saveHistory(label, selectedModel);
-
-spokenWord = label;
-
-word.textContent =
-  spokenWord[0].toUpperCase() + spokenWord.slice(1);
-
-await vocabularyPromise;
-
-const normalizedLabel = spokenWord.trim().toLowerCase();
-
-const wordData = loadedVocabulary[normalizedLabel] || {};
-
-const educationalText = educationalSentence(spokenWord);
-
-sentence.textContent = educationalText;
-
-// حفظ المثال والترجمة
-currentExample = wordData.example || "";
-currentExampleTranslation = wordData.example_translation || "";
-
-// إظهار زر المثال إذا كان المثال متوفرًا
-exampleButton.hidden = false;
-
-// إخفاء المثال والترجمة عند التعرف على كلمة جديدة
-exampleText.hidden = true;
-exampleTranslation.hidden = true;
-
-exampleText.textContent = "";
-exampleTranslation.textContent = "";
-
-status.textContent = "";
-
-replay.hidden = !speech;
-
-result.hidden = false;
-
-say(`${spokenWord}. ${educationalText}`, { auto: true });
+    spokenWord = label;
+    word.textContent = spokenWord[0].toUpperCase() + spokenWord.slice(1);
+    await vocabularyPromise;
+    const educationalText = educationalSentence(spokenWord);
+    sentence.textContent = educationalText;
+    status.textContent = "";
+    replay.hidden = !speech;
+    result.hidden = false;
+    say(`${spokenWord}. ${educationalText}`, { auto: true });
   } catch (error) {
     if (session !== cameraSession) return;
     console.warn("Recognition failed", error);
@@ -1779,9 +1808,7 @@ micMode.addEventListener("click", () => {
 });
 stop.addEventListener("click", () => closeCamera());
 replay.addEventListener("click", () => {
-  if (!exampleText.hidden && currentExample) {
-    say(currentExample);
-  } else if (sentence.textContent) {
+  if (sentence.textContent) {
     say(sentence.textContent);
   }
 });
