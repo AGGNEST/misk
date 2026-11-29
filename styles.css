@@ -219,6 +219,7 @@ button:disabled { cursor: wait; }
   font-size: 13px;
   text-align: center;
 }
+.mic-credit { font-size: 10px; font-weight: 400; opacity: .75; color: inherit; text-decoration: none; }
 .mic-wave { height: 23px; display: flex; align-items: center; gap: 4px; direction: ltr; }
 .mic-wave i { width: 4px; height: 21px; border-radius: 999px; background: var(--lime); transform: scaleY(.16); transition: transform 55ms linear; }
 @media (prefers-reduced-motion: reduce) {

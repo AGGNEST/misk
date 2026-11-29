@@ -60,3 +60,8 @@ python tools/build_index.py <مجلد فيه text_model.onnx و tokenizer.json>
 ## النسخة السابقة
 
 النسخة قبل قائمة الأطفال (ومعها وضع COCO‑SSD الأساسي) محفوظة في Git بالوسم `v0-original`، وفي ملف مضغوط بجانب مجلد المشروع.
+
+## الشكر والرخص
+
+- التعرّف على السؤال بالصوت يستخدم Moonshine Tiny (عربي وإنجليزي) على الجهاز. **Powered by Moonshine AI** ([moonshine.ai](https://moonshine.ai)). نموذج العربي مرخّص للاستخدام البحثي وغير التجاري.
+- صور تدريب MobileCLIP-S0 من Open Images V7 (رخصة CC BY 2.0).
