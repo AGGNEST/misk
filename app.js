@@ -888,7 +888,7 @@ async function downloadSiglip(session) {
       part(modelUrl, 1604365),
       part(embeddingsUrl, 2890752),
       part(labelsUrl, 0, false),
-      part(metadataUrl, 191),
+      part(metadataUrl, 184),
       part(manifestUrl, 0, false),
       assemble(runtimeAssets.runtime, runtimeFolder),
       part(runtimeScriptUrl, runtimeScriptBytes, false),
