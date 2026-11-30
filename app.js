@@ -35,12 +35,13 @@ const exampleMore = document.getElementById("example-more");
 let currentExample = "";
 let currentExampleTranslation = "";
 let currentMore = "";
+let currentMoreTranslation = "";
 
 // "أكثر": shows the second and third sentences and the Arabic translation; "أقل" hides them.
 function showMore(open) {
   exampleText.textContent = open ? currentExample : "";
   exampleMore.textContent = open ? currentMore : "";
-  exampleTranslation.textContent = open ? currentExampleTranslation : "";
+  exampleTranslation.textContent = open ? [currentExampleTranslation, currentMoreTranslation].filter(Boolean).join(" ") : "";
   exampleText.hidden = !open || !currentExample;
   exampleMore.hidden = !open || !currentMore;
   exampleTranslation.hidden = !open || !currentExampleTranslation;
@@ -69,7 +70,7 @@ const maxHistoryItems = 30;
 // Educational sentences vocabulary
 let loadedVocabulary = {};
 
-const vocabularyPromise = fetch("./kids-sentences.json")
+const vocabularyPromise = fetch("./kids-sentences.json?v=21")
   .then(response => {
     if (!response.ok) {
       throw new Error("Could not load kids-sentences.json");
@@ -1715,6 +1716,7 @@ sentence.textContent = educationalText;
 currentExample = wordData.example || "";
 currentExampleTranslation = wordData.example_translation || "";
 currentMore = wordData.more || "";
+currentMoreTranslation = wordData.more_translation || "";
 
 // إظهار زر المثال إذا كان المثال متوفرًا
 exampleButton.hidden = !currentExample && !currentMore;
