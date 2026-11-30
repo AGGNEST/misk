@@ -1453,18 +1453,37 @@ function refreshVoiceOptions() {
   voiceNote.textContent = "ما ظهرت أصوات إنجليزية إضافية من المتصفح. جرّب الصوت التلقائي.";
 }
 
+// Warm, clear voices that sound like a friendly teacher, best first. Used only
+// when the user has not picked a voice in «الصوت».
+const friendlyVoices = [
+  /jenny.*natural/i, /aria.*natural/i, /ava.*natural/i, /emma.*natural/i,
+  /samantha/i, /google us english/i, /zira/i,
+];
+
+// "This is a mug." → "This is a mug!": an excited sentence, like a teacher
+// showing a child something new.
+function cheerful(text) {
+  return String(text).trim().replace(/\.$/, "!");
+}
+
 function say(text, { auto = false, voiceId = selectedVoice, preview = false } = {}) {
   if (!speech || !window.SpeechSynthesisUtterance) return;
   cancelSpeech();
   const utterance = new SpeechSynthesisUtterance(text);
   const voices = availableEnglishVoices();
+  const friendly = friendlyVoices
+    .map((pattern) => voices.find((voice) => pattern.test(voice.name)))
+    .find(Boolean);
   utterance.voice = voices.find((voice) => voice.voiceURI === voiceId)
+    ?? friendly
     ?? voices.find((voice) => voice.localService && voice.lang.toLowerCase() === "en-us")
     ?? voices.find((voice) => voice.localService)
     ?? voices.find((voice) => voice.lang.toLowerCase() === "en-us")
     ?? null;
   utterance.lang = utterance.voice?.lang ?? "en-US";
-  utterance.rate = 0.85;
+  // A little slower and higher than normal: calm for a child, but lively.
+  utterance.rate = 0.88;
+  utterance.pitch = 1.2;
   spokenUtterance = utterance;
   speechInput.refresh();
   function finish() {
@@ -1730,7 +1749,8 @@ replay.hidden = !speech;
 
 result.hidden = false;
 
-say(`${spokenWord}. ${educationalText}`, { auto: true });
+// Say the sentence straight away ("This is a mug!"), not the word first.
+say(cheerful(educationalText), { auto: true });
   } catch (error) {
     if (session !== cameraSession) return;
     console.warn("Recognition failed", error);
@@ -1790,7 +1810,7 @@ replay.addEventListener("click", () => {
   if (!exampleText.hidden && currentExample) {
     say([currentExample, currentMore].filter(Boolean).join(" "));
   } else if (sentence.textContent) {
-    say(sentence.textContent);
+    say(cheerful(sentence.textContent));
   }
 });
 window.addEventListener("pagehide", () => closeCamera());
