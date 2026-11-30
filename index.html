@@ -6,30 +6,12 @@
   <meta name="theme-color" content="#102525">
   <title>ماهذا؟</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e2f78a'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='sans-serif' font-size='25' font-weight='bold' fill='%23152c27'%3EAa%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css?v=16">
+  <link rel="stylesheet" href="styles.css?v=17">
   <script defer src="speech-input.js?v=15"></script>
-  <script defer src="app.js?v=18"></script>
+  <script defer src="app.js?v=19"></script>
 </head>
 <body>
   <main id="experience" class="experience">
-
-<section id="age-screen" class="age-screen" aria-labelledby="age-title" hidden>
-  <div class="age-card">
-    <h2 id="age-title">كم عمر الطفل؟</h2>
-    <p>اختر العمر حتى نعرض الكلمات المناسبة له.</p>
-
-    <label for="age-select">عمر الطفل</label>
-    <select id="age-select">
-      <option value="">اختر العمر</option>
-      <option value="4-6">من 4 إلى 6 سنوات</option>
-      <option value="7-9">من 7 إلى 9 سنوات</option>
-      <option value="10-11">من 10 إلى 11 سنة</option>
-    </select>
-
-    <button id="age-start" type="button">ابدأ التعلم</button>
-    <p id="age-error" role="alert" hidden>فضلاً اختر العمر أولاً.</p>
-  </div>
-</section>
 
     <video id="camera" class="camera" autoplay muted playsinline aria-hidden="true"></video>
     <div class="shade" aria-hidden="true"></div>
@@ -62,6 +44,12 @@
         <div class="word-group" lang="en-US" dir="ltr">
           <strong id="word"></strong>
           <span id="sentence"></span>
+          <button id="example-button" class="more-button" type="button" aria-expanded="false" hidden>أكثر</button>
+
+          <p id="example-text" hidden></p>
+          <p id="example-more" hidden></p>
+
+          <p id="example-translation" dir="rtl" hidden></p>
         </div>
         <button id="replay" class="replay" type="button" aria-label="اسمع الكلمة" title="اسمع الكلمة">
           <span class="speaker" aria-hidden="true"></span>

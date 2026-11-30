@@ -466,4 +466,6 @@ button:disabled { cursor: wait; }
 @media (max-height: 475px) and (orientation: landscape) {
   .viewfinder { top: 49%; }
   .controls { width: min(37vw, 330px); inset-inline-start: 0; inset-inline-end: auto; }
-}
+}.more-button { justify-self: start; margin-top: 6px; padding: 4px 14px; border: 0; border-radius: 999px; background: var(--lime); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+#example-text, #example-more, #example-translation { margin: 4px 0 0; font-size: 13px; line-height: 1.4; }
+#example-translation { text-align: right; opacity: .85; }
